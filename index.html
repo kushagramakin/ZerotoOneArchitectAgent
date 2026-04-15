@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Architecture Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+      .markdown-content h1,
+      .markdown-content h2,
+      .markdown-content h3 {
+        font-weight: 700;
+        margin-top: 1rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .markdown-content h1 {
+        font-size: 1.5rem;
+      }
+
+      .markdown-content h2 {
+        font-size: 1.25rem;
+      }
+
+      .markdown-content h3 {
+        font-size: 1.125rem;
+      }
+
+      .markdown-content p,
+      .markdown-content ul,
+      .markdown-content ol {
+        margin-bottom: 0.75rem;
+        line-height: 1.6;
+      }
+
+      .markdown-content ul,
+      .markdown-content ol {
+        padding-left: 1.25rem;
+      }
+
+      .markdown-content ul {
+        list-style: disc;
+      }
+
+      .markdown-content ol {
+        list-style: decimal;
+      }
+
+      .markdown-content code {
+        background: #f3f4f6;
+        border-radius: 0.25rem;
+        padding: 0.1rem 0.3rem;
+        font-size: 0.9em;
+      }
+
+      .markdown-content pre {
+        background: #111827;
+        color: #f9fafb;
+        border-radius: 0.5rem;
+        padding: 0.75rem;
+        overflow-x: auto;
+        margin-bottom: 0.75rem;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useMemo, useState } = React;
+
+      function App() {
+        const [inputText, setInputText] = useState("");
+        const [responseMarkdown, setResponseMarkdown] = useState("");
+        const [isLoading, setIsLoading] = useState(false);
+        const [error, setError] = useState("");
+
+        const renderedHtml = useMemo(() => {
+          if (!responseMarkdown) return "";
+          return marked.parse(responseMarkdown);
+        }, [responseMarkdown]);
+
+        async function handleGenerate() {
+          const trimmed = inputText.trim();
+          if (!trimmed) {
+            setError("Please paste a problem statement or transcript before generating.");
+            return;
+          }
+
+          setIsLoading(true);
+          setError("");
+
+          try {
+            const res = await fetch("https://architectagentbackend.onrender.com/analyze", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ text: trimmed }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data?.error || "Request failed.");
+            }
+
+            setResponseMarkdown(data.markdown || "No content returned.");
+          } catch (err) {
+            setError(err.message || "Failed to call /analyze.");
+          } finally {
+            setIsLoading(false);
+          }
+        }
+
+        return (
+          <main className="min-h-screen p-4 md:p-6">
+            <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
+              <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h1 className="text-xl font-bold text-slate-900">Paste Problem or Transcript</h1>
+                <p className="mt-1 text-sm text-slate-600">
+                  Enter business context, challenge details, or a meeting transcript.
+                </p>
+
+                <textarea
+                  className="mt-4 h-[65vh] w-full resize-none rounded-lg border border-slate-300 p-3 text-sm text-slate-800 outline-none ring-blue-500 focus:ring-2"
+                  placeholder="Paste your business problem or transcript here..."
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                />
+
+                <button
+                  className="mt-4 inline-flex items-center rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
+                  onClick={handleGenerate}
+                  disabled={isLoading}
+                >
+                  {isLoading ? "Generating..." : "Generate Architecture"}
+                </button>
+
+                {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+              </section>
+
+              <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="text-xl font-bold text-slate-900">AI Response</h2>
+                <p className="mt-1 text-sm text-slate-600">Architecture recommendation in Markdown format.</p>
+
+                <div className="mt-4 h-[75vh] overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  {renderedHtml ? (
+                    <article
+                      className="markdown-content text-slate-800"
+                      dangerouslySetInnerHTML={{ __html: renderedHtml }}
+                    />
+                  ) : (
+                    <p className="text-sm text-slate-500">
+                      The generated architecture output will appear here.
+                    </p>
+                  )}
+                </div>
+              </section>
+            </div>
+          </main>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
+
